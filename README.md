@@ -8,7 +8,7 @@ desktop app 0.23.1 on Windows with wallet 0.3.217 (the wallet card, a price chec
 answer and the receipts). This version starts the wallet you installed (the npm package `shinjuku`), with no
 version of its own. No test by a new user has passed yet.
 
-What stays private: the seller and the blockchain do not see which wallet paid. If you choose Tor in setup,
+What stays private: the seller does not see which wallet paid, and no transaction names your wallet as the payer. If you choose Tor in setup,
 the sites and services the wallet reaches do not see your IP address. What does not change: your Hermes chat
 still goes to its AI company, and that company reads what the wallet answers in the chat.
 
