@@ -16,8 +16,9 @@ still goes to its AI company, and that company reads what the wallet answers in 
 
 - **Hermes.** Install it from Nous Research's own page:
   https://hermes-agent.nousresearch.com/docs/getting-started/installation
-- **Node.js 24 LTS** (24.22.1 or newer; or 22.23.4 or newer). Download the installer for your computer from
-  https://nodejs.org/en/download and run it. The wallet runs on Node.js.
+- **Node.js 22.21 or newer, or 24.** Below 22.23.4 or 24.22.1 the wallet works but asks you to update, because those
+  versions have known security faults. Download the installer for your computer from https://nodejs.org/en/download
+  and run it. The wallet runs on Node.js.
 - **Git.** The Hermes app needs Git to install a plugin: without it, the install stops with "spawn git ENOENT".
   On Windows, download Git for Windows from https://git-scm.com/download/win, run it with its default choices,
   then close Hermes and open it again. On Linux, install Git from your system's packages.
