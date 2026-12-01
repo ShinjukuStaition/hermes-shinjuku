@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-const PLUGIN_VERSION = "0.2.1";
+const PLUGIN_VERSION = "0.2.2";
 const WINDOWS = process.platform === "win32";
 const MAC = process.platform === "darwin";
 // The words the user types, for this computer: on Windows the .cmd forms (Windows PowerShell refuses npm's other
