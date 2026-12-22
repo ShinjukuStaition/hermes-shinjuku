@@ -32,6 +32,9 @@ hermes plugins install ShinjukuStaition/hermes-shinjuku
 hermes plugins enable shinjuku
 ```
 
+The first line shows a warning that the plugin is not from the Hermes catalog, and asks
+"Enable 'shinjuku' now? [y/N]". Press Enter: the second line turns the plugin on.
+
 The first time, the Hermes desktop app on Windows can show a red note: "MCP server shinjuku is not
 connected". This is normal and you do not need to do anything. Hermes first prepares its own copy of
 Node.js, and on a new computer that takes longer than Hermes waits. About a minute later, Hermes tries
@@ -42,6 +45,8 @@ again by itself and the plugin connects (70 seconds on our test computer). You c
 Start Hermes and ask "set up my Shinjuku wallet". Hermes gives you the address of Shinjuku's install page:
 https://shinjukustaition.com/wallet#quick-start
 If Hermes has no AI model yet, it cannot answer you: open that page yourself.
+Hermes's free model first asks you to pass a quick check in your browser: open the link that Hermes shows. Or choose
+another model with `hermes model`.
 
 1. Open that page.
 2. Under "Set up the wallet", copy the line for your computer: Windows PowerShell, Windows Command Prompt or Linux.
@@ -55,14 +60,18 @@ nodejs.org, before setup asks about Tor, so they see your IP address for it. If 
 window and type `shinjuku setup`. Setup:
 
 - asks whether to use Tor (yes is the default: then the services the wallet reaches do not see your IP
-  address, and setup's own downloads go over Tor),
+  address, and setup's other downloads go over Tor; Tor itself comes once straight from the Tor Project, which sees
+  your IP address for that download, and setup's question says so),
 - creates your private wallet and asks you to save its backup,
 - downloads the wallet's proof programs, and Tor when you chose Tor,
-- in its list of AI apps, keeps Hermes Agent ticked: setup adds the wallet to Hermes. It also turns off Hermes's own
-  page reader for links you type, unless you chose one yourself. Setup says so on the screen, and how to turn it on again.
+- shows its list of AI apps.
 
-Hermes then loads the wallet by itself within a minute. Only if it does not show, reload the wallet in Hermes: in
-a terminal, type `/reload-mcp`; in the Hermes desktop app, press Ctrl+K and choose "Restart gateway"; if Hermes
+In its list of AI apps, keep Hermes Agent ticked. This connects your new wallet to Hermes; the plugin from step 1
+teaches Hermes how to use it. Setup also turns off Hermes's own page reader for links you type, unless you chose one
+yourself. Setup says so on the screen, and how to turn it on again.
+
+Hermes loads the wallet by itself within a minute after setup. Only if it does not show, reload the wallet in Hermes: in
+a terminal, type `/reload-mcp`; in the Hermes desktop app, press Ctrl+K, type Restart gateway and choose it; if Hermes
 then asks to restart the shared gateway, choose "Restart all" (this also reconnects the other bots that share that
 gateway). (Closing the app window does not restart the wallet.)
 
@@ -88,8 +97,9 @@ Ask in plain words:
   when it is private and ready to spend.
 
 The agent pays or sends only when you ask for that payment or send. The plugin marks the wallet as
-untrusted, so Hermes asks for your OK before each wallet call, a balance check too, except for a tool on Hermes's
-permanent allowlist (below). You can say no, and nothing happens.
+untrusted, so Hermes 1.0.8 and later asks for your OK before each wallet call, a balance check too, except for a tool
+on Hermes's permanent allowlist (below). An older Hermes runs the tools that the wallet marks read-only, such as
+`wallet_balance`, `wallet_receipts` and `find_paid_services`, with no question. You can say no, and nothing happens.
 
 In a Hermes terminal chat, Hermes asks in a box with the title "Dangerous Command": that is Hermes's own title. The
 box names the wallet's tool, for example `wallet_balance`, and gives five choices:
@@ -103,26 +113,71 @@ box names the wallet's tool, for example `wallet_balance`, and gives five choice
 
 For a payment, a send or a private AI question, choose "Show full command" and check the amount and the address (for a
 private AI question, `max_payment`), then allow that one call only ("Allow once"), never the permanent allow. For a
-tool that pays and sends nothing, such as `wallet_balance` or `wallet_receipts`, you may choose the permanent allow, so
-Hermes stops asking for it. Your approval setting in Hermes can change when Hermes asks. The wallet can also ask you itself
-("Allow once") before some steps. A balance check pays and sends nothing, but when USDC you added is waiting, it
-makes that USDC private.
-
-Setup of wallet version 0.3.374 puts 11 of the wallet's tools on Hermes's permanent allowlist, so Hermes runs them
-without its question. None of them pays or sends money to anyone. Later versions of setup put no tool there.
-`shinjuku setup --add-to hermes` with a later version takes those 11 out when all 11 are still there. An update with
-the install line to version 0.3.377 or later takes them out too, when all 11 are still there; an update to version
-0.3.376 leaves them. To make Hermes ask before every wallet call, delete the lines that start with `- mcp:shinjuku/`
-under `command_allowlist:` in Hermes's settings file `config.yaml`; setup shows its path.
+tool that starts no new payment or send, such as `wallet_balance` or `wallet_receipts`, you may choose the permanent
+allow, so Hermes stops asking for it. Know what `wallet_balance` still does then with no question: it finishes a send
+that you already allowed and that is under way, and when USDC you added is waiting, it makes that USDC private in your
+own balance (the wallet start does that too). Your approval setting in Hermes can change when Hermes asks. The
+wallet can also ask you itself ("Allow it once?") before some steps.
 
 ## Update the wallet
 
 The plugin never installs or updates the wallet. When the wallet tells you a new version is out, run the same
-line from the install page again (above): it keeps your wallet and its money. A wallet you installed with npm before is found
-too, and the same line updates it. Then reload the wallet in Hermes: `/reload-mcp` in a terminal; in the Hermes desktop app, Ctrl+K, "Restart gateway"
-(if Hermes then asks to restart the shared gateway, choose "Restart all").
+line from the install page again (above): it keeps your wallet and its money. A wallet you installed with npm before
+is found too, but the line does not update it: the line installs its own copy, which the plugin then starts first. On
+Windows the line asks whether to remove the npm copy; on Linux the npm copy stays as it was. Then reload the wallet in
+Hermes: `/reload-mcp` in a terminal; in the Hermes desktop app, press Ctrl+K, type Restart gateway and choose it (if
+Hermes then asks to restart the shared gateway, choose "Restart all").
 
 A plugin update (`hermes plugins update shinjuku`) changes only the plugin's own files.
+
+## What wallet setup changes in Hermes
+
+When Hermes Agent is ticked in the wallet's setup, setup changes these things in Hermes (in the Hermes profile you use
+now):
+
+- **The wallet entry.** Setup writes a `shinjuku` entry under `mcp_servers` in Hermes's settings file `config.yaml`:
+  the line that starts the wallet with its start settings, your wallet folder, `trust: untrusted` (Hermes asks you
+  before each wallet tool) and the wallet's time limits. To check the line, setup can start the wallet once the way
+  Hermes will, with Hermes's own Node.js when it finds it.
+- **Hermes's page reader.** Setup sets `extract_backend: ddgs` under `web:` in the same file, and asks no question
+  first. Then Hermes reads no page for a link you type. A page reader you chose yourself stays.
+- **Approvals of an earlier setup.** When all 11 approvals that setup of wallet version 0.3.374 wrote are still under
+  `command_allowlist`, setup takes them out (see the end of this section). Setup writes no approval of a wallet tool.
+- **A backup.** Before setup itself changes `config.yaml` for one of these three steps, it copies the old file beside
+  it as `config.yaml.bak-<date and time>`.
+- **The Shinjuku commands.** Setup installs a second plugin, `shinjuku-commands`: the `/shinjuku-...` commands. Setup
+  writes its files into your wallet folder and runs its setup step with Hermes's own Python. That step:
+  - copies the plugin into Hermes's `plugins/shinjuku-commands` folder and turns it on (`plugins.enabled` in
+    `config.yaml`). If you turned it off before (`plugins.disabled`), it stays off.
+  - writes the commands' permission to call the wallet through Hermes
+    (`plugins.entries.shinjuku-commands.mcp_allowlist: [shinjuku]`), only after you answer yes to setup's question
+    "May the /shinjuku- commands read your wallet through Hermes?". Setup does not ask when the permission is there
+    already, and with no person to ask it writes no permission.
+  - copies the commands' desktop half into Hermes's `desktop-plugins/shinjuku-commands` folder. In the Hermes desktop
+    app it adds the Shinjuku theme, a card under the message box and a Shinjuku panel. At its first start it picks the
+    Shinjuku theme, only when you have no theme pick of your own.
+  - does the first two steps also in a Hermes profile named `shinjuku`, when that profile exists and has the wallet
+    entry. There it also copies this plugin (`shinjuku`) from your main Hermes folder and turns it on, when it is on
+    in the main folder and the profile has no plugin folder of that name.
+  - removes the files of earlier versions of the commands (an old `dashboard` folder in the plugin, an old
+    `desktop-plugins/shinjuku` folder), only when they are exactly as an earlier setup wrote them.
+  - asks the Hermes gateway that runs now to load its plugins again.
+
+  The commands move no money. They add hooks to Hermes: some refuse a wallet payment, a send or a paid AI step (for
+  example while no Hermes window is open, or a payment with no top amount), and some show costs and balances in the
+  panel.
+- **Removal.** `shinjuku remove-from hermes` takes the wallet entry and the Shinjuku commands out of Hermes again. The
+  page reader setting stays.
+
+Setup of wallet version 0.3.374 put 11 of the wallet's tools on Hermes's permanent allowlist, so Hermes ran them
+without its question. None of them starts a new payment or send. But `wallet_balance` can finish a send that you
+already allowed, `wallet_balance` and `wallet_pay_me_status` make USDC that arrived private in your own balance, and
+`wallet_backup` copies your recovery file and passphrase file to a folder that you or the agent names: with that
+approval, an agent can copy them with no question from Hermes. Setup of the current version, 0.3.378, puts no
+tool there. An update with the install line to version 0.3.378 takes those 11 out when all 11 are still there, and
+so does `shinjuku setup --add-to hermes` with that version. To make Hermes ask before every wallet call, delete the
+lines that start with `- mcp:shinjuku/` under `command_allowlist:` in Hermes's settings file `config.yaml`; setup
+shows its path.
 
 ## What the plugin does on your computer
 
@@ -131,19 +186,32 @@ So you know before you install:
 - **Network:** the plugin itself makes no connection and downloads nothing. It starts the `shinjuku` command
   you installed: it looks first in the install line's own folder (`%LOCALAPPDATA%\Shinjuku` on Windows,
   `~/.local/bin` on Linux, or the folder you set with `SHINJUKU_INSTALL_DIR` or `SHINJUKU_BIN_DIR`), then in npm's
-  own global folders (only the one you set, when you set one); it never searches your PATH. The wallet connects to Shinjuku's payment service and to the services you pay, over Tor when
-  you chose Tor. Before setup, the install line downloads the wallet from shinjukustaition.com and Node.js from
-  nodejs.org directly, not over Tor.
+  own global folders (only the one in `npm_config_prefix`, when that is set in Hermes's environment; else npm's usual
+  folders, then `~/.local`, `~/.npm-global` and `/usr/local` on Linux; when more than one of them holds the wallet,
+  the newest version starts); it never searches your PATH. The wallet connects to Shinjuku's payment service
+  (pay.shinjukustaition.com, or its .onion with Tor on), which takes a fee for each payment, and to the services you
+  pay, over Tor when you chose Tor. A private AI question sends your question to Shinjuku's AI address (its .onion
+  with Tor on; with Tor off pay.shinjukustaition.com on the normal web, where Shinjuku's server sees your IP address
+  and keeps no log of it). Shinjuku's server asks Lyber with one Shinjuku key, so Shinjuku's server and Lyber read
+  the question, and Lyber can pass it to another AI company. Your Hermes chat still goes to Hermes's own AI company. Before setup, the install line downloads the wallet from shinjukustaition.com and Node.js from
+  nodejs.org directly, not over Tor; with Tor chosen, the wallet also downloads Tor once directly from
+  archive.torproject.org (an npm install carries Tor in its package).
 - **Background:** Hermes starts the wallet as a background program while it runs. With Tor on, the wallet
-  starts its own Tor in the background on Windows, with no window, from the Tor program that setup downloads (each
-  checked by its pinned sha256). On Linux, setup says how Tor runs on your computer. If Tor cannot start, the
+  starts its own Tor in the background on Windows and on Linux x64, with no window: from the Tor files in its npm
+  package for an npm install, else from the Tor program that setup downloads once from the Tor Project (each checked
+  by its pinned sha256). On other Linux computers, setup says how Tor runs on your computer. If Tor cannot start, the
   wallet pays and sends nothing and says what to do; after it, reload the wallet: `/reload-mcp` in a terminal, or
-  Ctrl+K, "Restart gateway" in the Hermes desktop app (if Hermes then asks to restart the shared gateway, choose
+  in the Hermes desktop app press Ctrl+K, type Restart gateway and choose it (if Hermes then asks to restart the shared gateway, choose
   "Restart all"; this also reconnects the other bots that share that gateway).
-- **Files:** the wallet keeps its keys, its backup and its records in its own folder in your user account.
-  To find the installed wallet, the plugin only reads your npm settings file (`.npmrc` in your home folder, or
-  the file `npm_config_userconfig` names, for the folder you set there), npm's own global folders and the `package.json` of the shinjuku package there; it
-  stores nothing.
+- **Files:** the wallet keeps its keys, its backup and its records in its own folder in your user account. A backup
+  (`wallet_backup`) copies the recovery file and the passphrase file to a folder that you or the agent names.
+  To find and start the installed wallet, the plugin reads, and never changes: the install line's `shinjuku` launcher,
+  the `install.json` beside the wallet file, and the whole wallet file once, to check its SHA-256 against
+  `install.json`; or, for an npm install, npm's global folders and the `package.json` of the `shinjuku` package there.
+  It checks which wallet folders exist, and until the wallet is set up it reads the wallet's `config.json` every 5
+  seconds to see whether setup has finished. It never reads your npm settings file (`.npmrc`) or any other credential
+  or token file. It stores nothing. Installed the wallet with npm into another folder of your own? The plugin does not
+  look there: run the install line on Shinjuku's page once.
 - **No telemetry:** the plugin sends no usage reports.
 
 ## Files

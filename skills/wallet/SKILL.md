@@ -38,9 +38,9 @@ A self-custody Shinjuku Shield wallet; no tool takes or returns its keys or pass
 - **Hermes asks first.** The plugin marks the wallet as untrusted, so Hermes asks the user for an OK (once, for
   this session, or always) before each wallet call. Newer Hermes versions ask before the reads too (`wallet_balance`,
   `wallet_receipts`, `find_paid_services`), in a box that Hermes calls "Dangerous Command". Before the first one, tell
-  the user in one sentence that this box comes and that a read moves nothing out of the wallet. The user's approval
+  the user in one sentence that this box comes and that a read starts no new payment or send. The user's approval
   setting in Hermes can change this: a tool on Hermes's permanent allowlist runs with no box (setup of wallet
-  version 0.3.374 put 11 tools there that pay and send nothing, `wallet_balance` and `wallet_receipts` among them). Tell the user it is Hermes asking for the wallet,
+  version 0.3.374 put 11 tools there that start no new payment or send, `wallet_balance` and `wallet_receipts` among them; `wallet_backup`, also among them, copies the recovery and passphrase files). Tell the user it is Hermes asking for the wallet,
   and that saying no is safe: nothing happens.
   Before a payment, a send or a private AI question, tell the user to choose "Show full command" first (it shows
   the amount and the address, or the model, the question and `max_payment`), then "Allow once". "Add to permanent
@@ -48,8 +48,8 @@ A self-custody Shinjuku Shield wallet; no tool takes or returns its keys or pass
 - **The wallet can ask too.** Some calls show the wallet's own question ("Allow once"). That is a second,
   separate question from the wallet itself. Tell the user what it allows, in the words of its text.
 - **What changes nothing:** `check_price` and `find_paid_services` pay and send nothing. `wallet_receipts`
-  only reads. `wallet_balance` starts no payment or send, but it is not only a read: when USDC the user added
-  is waiting, a balance read makes it private. That is what the user wants; say so when it happens.
+  only reads. `wallet_balance` starts no new payment or send, but it is not only a read: it finishes a send the user
+  already allowed that is under way, and when USDC the user added is waiting, a balance read makes it private. That is what the user wants; say so when it happens.
 
 ## When the wallet is not set up
 
@@ -82,7 +82,7 @@ If an answer says something needs Tor and Tor is off, tell the user what that an
 to turn Tor off.
 
 The wallet reload: when an answer says to quit the app and open it again, in Hermes that step is a wallet reload: `/reload-mcp` in Hermes
-in a terminal; in the Hermes desktop app, Ctrl+K, "Restart gateway" (closing the app window does not restart the
+in a terminal; in the Hermes desktop app, press Ctrl+K, type Restart gateway and choose it (closing the app window does not restart the
 wallet). Only if Hermes then asks "Restart the shared gateway?", the user chooses "Restart all", which also reconnects
 the user's other Hermes bots. Then ask again. Do not give the steps for other apps.
 

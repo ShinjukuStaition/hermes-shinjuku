@@ -10,16 +10,17 @@
 // Where it looks: first the one-line install (installedWallet: its launcher %LOCALAPPDATA%\Shinjuku\bin\shinjuku.cmd, or
 // ~/.local/bin/shinjuku elsewhere, names the wallet file app/<sha8>/shinjuku-wallet.mjs, and install.json beside that file
 // names the install's own Node.js); that wallet starts with that Node.js. Else npm's own global folders (prefixes), for a
-// wallet installed with npm. When the user set a prefix (npm_config_prefix, else the
-// `prefix=` line of the user's npm settings file: ~/.npmrc or the file npm_config_userconfig names), only that one.
-// Else, in this order: on Windows `%APPDATA%\npm` (the prefix of the Node.js installer's npm), then the prefix of the
-// Node that runs this launcher (its own folder); on Linux and macOS the prefix of that Node (the folder above its bin),
-// then `~/.local` (where the wallet's setup installs when npm's global folder is not writable), then /usr/local.
+// wallet installed with npm. When npm_config_prefix is set in the environment, only that one. The plugin never reads
+// npm's settings file (~/.npmrc): it can hold a login token (Hermes catalog rule 11: credentials come through Hermes,
+// never from files). Else, in this order: on Windows `%APPDATA%\npm` (the prefix of the Node.js
+// installer's npm), then the prefix of the Node that runs this launcher (its own folder); on Linux and macOS the prefix
+// of that Node (the folder above its bin), then `~/.local` (where the wallet's setup installs when npm's global folder
+// is not writable), then `~/.npm-global` (npm's own page on that error names it), then /usr/local.
 // No PATH folder is searched: a shared folder on PATH never supplies the wallet. Each prefix, the
 // package folder and its entry file must be absolute real paths outside the plugin's own folders, and the entry must
 // lie inside the package folder. The first prefix that holds the shinjuku package wins. It starts that package's own
 // entry file with the Node that runs this launcher, with no shell and no npm command file, so no other `node` runs. It
-// only reads folders, the npm settings file and package.json files: no npm run, no download, no network. When no installed package
+// only reads folders and package.json files: no npm run, no download, no network. When no installed package
 // is found, it answers as a small MCP server with one read-only tool, setup_wallet_first, whose answer is the install
 // step for the user.
 import { spawn } from "node:child_process";
@@ -28,7 +29,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-const PLUGIN_VERSION = "0.2.5";
+const PLUGIN_VERSION = "0.2.6";
 const WINDOWS = process.platform === "win32";
 const MAC = process.platform === "darwin";
 // Where the user gets the install line for Windows or Linux: the page, not the line itself. The typed command is the plain
@@ -39,7 +40,7 @@ const COPY_AND_PASTE = WINDOWS ? "copy the Windows PowerShell line and paste it 
   : "copy the Linux line and paste it in a terminal";
 const NEW_WINDOW = WINDOWS ? "a new PowerShell or Command Prompt window" : "a new terminal";
 const SETUP_LINE = `${COMMAND} setup`;
-const RELOAD = "Back in Hermes, type /reload-mcp (in the Hermes desktop app: press Ctrl+K, choose Restart gateway; if Hermes then asks to restart the shared gateway, choose Restart all, which also "
+const RELOAD = "Back in Hermes, type /reload-mcp (in the Hermes desktop app: press Ctrl+K, type Restart gateway and choose it; if Hermes then asks to restart the shared gateway, choose Restart all, which also "
   + "reconnects the other bots that share that gateway), then ask again.";
 
 // A variable that reached us as its own unexpanded placeholder (an optional variable the user did not set) is absent.
@@ -88,95 +89,6 @@ const fullPath = (path) => typeof path === "string" && (WINDOWS ? /^(?:[A-Za-z]:
 /** The real paths of Hermes's folders of this plugin (PLUGIN_ROOT, PLUGIN_DATA). */
 const pluginFolders = [envGet("PLUGIN_ROOT"), envGet("PLUGIN_DATA")].filter((folder) => fullPath(folder)).map((folder) => real(folder) ?? resolve(folder));
 const inPluginFolder = (path) => pluginFolders.some((base) => inside(base, path));
-
-/**
- * An ini value as the ini package's unsafe() reads it (npm reads .npmrc with it): a value in double or single quotes
- * loses them and a double-quoted one is then read as JSON when it parses; an unquoted value ends at the first ; or #,
- * a backslash keeps the next character when it is \, ; or # and stays itself before any other one, and the value is
- * trimmed.
- */
-function iniValue(text) {
-  let val = String(text ?? "").trim();
-  if ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'"))) {
-    if (val.startsWith("'")) val = val.slice(1, -1);
-    try { val = JSON.parse(val); } catch { /* kept as it is */ }
-    return val; // as decode keeps it: a JSON list, number or object stays one (the caller takes only a string)
-  }
-  let escaped = false;
-  let out = "";
-  for (const c of val) {
-    if (escaped) { out += "\\;#".includes(c) ? c : `\\${c}`; escaped = false; }
-    else if (";#".includes(c)) break;
-    else if (c === "\\") escaped = true;
-    else out += c;
-  }
-  if (escaped) out += "\\";
-  return out.trim();
-}
-
-/**
- * The top-level `prefix` of an .npmrc text, or undefined. The rule is safe, not complete: it names a folder only when
- * npm's ini decode() reads the same text as that folder, and gives none for any file shape that could make npm's
- * prefix something else. So it gives none for a file with a [section] line whose name holds a dot, __proto__ or
- * prefix (decode nests a dotted section and can change or stop on the top level), with a key that holds __proto__, or with
- * a key that starts with prefix and goes on (prefix[], prefix.x, a dotted or list form), or with any value that decode
- * keeps as null, a list or an object (decode then expands dotted keys and can stop on the file); and none when the
- * last prefix value is not text or is true or false. Otherwise it reads the file as decode does: lines split on line breaks;
- * empty, blank and comment lines (; or # after spaces) skipped; each line matched as it is against decode's own
- * pattern; the last prefix line wins; a key or value decoded by iniValue. With none, the launcher tries the next npm
- * folder or shows the setup notice. A file it gives none for returns null ("a prefix may be set, its folder is not
- * known"), so the launcher tries no other npm folder; undefined means the file sets no prefix.
- */
-function npmrcTopPrefix(text) {
-  const re = /^\[([^\]]*)\]\s*$|^([^=]+)(=(.*))?$/iu;
-  let value;
-  let inSection = false;
-  for (const line of String(text).split(/[\r\n]+/gu)) {
-    if (!line || /^\s*[;#]/u.test(line) || /^\s*$/u.test(line)) continue;
-    const match = re.exec(line);
-    if (!match) continue;
-    if (match[1] !== undefined) {
-      // A plain section ([other]) only holds its own keys: the top-level prefix stays, and the keys after it are the
-      // section's. A section name that is not text or holds a dot, __proto__ or prefix gives no folder.
-      const section = iniValue(match[1]);
-      if (typeof section !== "string" || section.includes(".") || section.includes("__proto__") || section.includes("prefix")) return null;
-      inSection = true;
-      continue;
-    }
-    if (inSection) continue;
-    const key = iniValue(match[2]);
-    // npm replaces ${NAME} in keys too (a key can become prefix): any such key gives no folder.
-    if (typeof key !== "string" || key.includes("__proto__") || key.includes("${")) return null;
-    if (key !== "prefix" && key.startsWith("prefix")) return null;
-    const raw = match[3] ? iniValue(match[4]) : undefined;
-    // Any key whose value decode keeps as null, a list or an object: decode then expands dotted keys and can stop on
-    // the file (a=null with a.b=null throws), so npm has no prefix from it.
-    if (raw === "null" || raw === null || typeof raw === "object") return null;
-    if (key !== "prefix") continue;
-    // A quoted JSON list or object makes decode keep a non-text prefix, and a list takes every later prefix line too.
-    if (raw !== undefined && typeof raw !== "string") return null;
-    value = typeof raw === "string" && raw !== "true" && raw !== "false" && raw !== "null" ? raw : null;
-  }
-  return typeof value === "string" ? value : value === null ? null : undefined;
-}
-
-/** The `prefix=` value of the user's ~/.npmrc, as a folder (npmPathValue), or undefined. */
-function npmrcPrefix() {
-  try {
-    // npm's home is HOME || homedir() (@npmcli/config loadHome), and its user file is <home>/.npmrc unless
-    // npm_config_userconfig names another one (the last non-empty one in any case, read as a path like the prefix).
-    let named;
-    for (const [key, value] of Object.entries(process.env)) {
-      if (key.toLowerCase() === "npm_config_userconfig" && value !== "" && !/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/u.test(value ?? "")) named = value;
-    }
-    const file = named !== undefined ? npmPathValue(named) : join(envGet("HOME") || homedir(), ".npmrc");
-    if (!file) return null;
-    const text = readFileSync(file, "utf8");
-    // A prefix line that is no usable folder (a relative path): null, so no other npm folder is tried.
-    const found = npmrcTopPrefix(text);
-    return typeof found === "string" ? (npmPathValue(found) ?? null) : found;
-  } catch { return undefined; }
-}
 
 /**
  * ${NAME} in a config value as npm's @npmcli/config env-replace.js replaces it (copied): the variable's value, or for
@@ -338,11 +250,10 @@ function installedWallet() {
 function findWallet() {
   const installed = installedWallet();
   if (installed) return installed;
-  // The environment's prefix wins over the user file, as in npm; one that npm would set but is no full path gives no
-  // user prefix at all (npm would not read the user file's prefix then either).
+  // The environment's prefix only: npm's settings file is never read (header). One that is set but is no full path
+  // gives no folder at all (the notice).
   const fromEnv = envPrefix();
-  const fromFile = fromEnv === undefined ? npmrcPrefix() : undefined;
-  const userSet = (fromEnv ?? fromFile) ?? undefined;
+  const userSet = fromEnv ?? undefined;
   const home = envGet("HOME") || homedir();
   // npm's default global prefix for this Node (@npmcli/config loadGlobalPrefix): PREFIX when it is set, else the Node's
   // own folder on Windows and the folder above its bin elsewhere (under DESTDIR when that is set).
@@ -353,25 +264,51 @@ function findWallet() {
     : (WINDOWS ? nodeDir : (envGet("DESTDIR") ? join(envGet("DESTDIR"), dirname(nodeDir)) : dirname(nodeDir)));
   // A prefix the user set is the only folder npm installs to and updates, so an older install in another npm folder
   // is never started then (an update would not reach it). A set but unusable prefix leaves no folder (the notice).
-  // The EACCES line (npm config set prefix ~/.local) makes ~/.local the user's prefix, so it is found this way too.
-  const userGiven = fromEnv !== undefined || fromFile !== undefined;
+  // The EACCES line (npm config set prefix ~/.local) is found through the fixed ~/.local below, as a fallback.
+  const userGiven = fromEnv !== undefined;
   const prefixes = userGiven
     ? [userSet]
     : WINDOWS
       ? [join(envGet("APPDATA") || join(homedir(), "AppData", "Roaming"), "npm"), defaultPrefix]
-      // npm's default prefix (this Node's) first: npm installs and updates there. ~/.local (the EACCES line) and
-      // /usr/local cover a Node that Hermes brings itself, whose folder holds no wallet.
-      : [defaultPrefix, join(home, ".local"), "/usr/local"];
+      // npm's default prefix (this Node's) first: npm installs and updates there. ~/.local (the EACCES line),
+      // ~/.npm-global (npm's own page on that error) and /usr/local cover a Node that Hermes brings itself, whose folder
+      // holds no wallet.
+      : [defaultPrefix, join(home, ".local"), join(home, ".npm-global"), "/usr/local"];
   // npm's own folder for a plain `npm install -g` in a terminal: the user's prefix, else on Windows %APPDATA%\npm (the
   // Node.js installer's npm sets it), elsewhere the prefix of this Node. Any other folder is a fallback: a plain update
   // may go elsewhere, so the wallet's update words then set npm's folder to this one first (fallback: true).
   const npmOwn = prefixes[0];
+  // When more than one folder holds the package, the newest version starts: an older install left in npm's default
+  // folder must not hide a newer one in ~/.local. For the same version: the order
+  // above. A folder whose version is no plain x.y.z starts only when no other folder has one.
+  let best;
   for (const candidate of prefixes) {
     const entry = entryUnder(candidate);
-    // Windows: never a fallback (see wallet/src/updateWords.mjs UPDATE_PREFIX_ENV): a plain install reaches the started wallet.
-    if (entry) return { entry, prefix: real(candidate), fallback: !WINDOWS && !userGiven && candidate !== npmOwn };
+    if (!entry) continue;
+    const version = versionUnder(candidate);
+    if (!best || newerVersion(version, best.version)) best = { entry, candidate, version };
   }
-  return undefined;
+  // Windows: never a fallback (see wallet/src/updateWords.mjs UPDATE_PREFIX_ENV): a plain install reaches the started wallet.
+  return best ? { entry: best.entry, prefix: real(best.candidate), fallback: !WINDOWS && !userGiven && best.candidate !== npmOwn } : undefined;
+}
+
+/** The version of the shinjuku package under a prefix as [major, minor, patch] ("0.3.377"), or null. */
+function versionUnder(prefix) {
+  try {
+    const base = real(prefix);
+    const folder = base && real(WINDOWS ? join(base, "node_modules", "shinjuku") : join(base, "lib", "node_modules", "shinjuku"));
+    const version = folder ? JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))?.version : undefined;
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:[-+]|$)/u.exec(typeof version === "string" ? version : "");
+    return match ? match.slice(1, 4).map(Number) : null;
+  } catch { return null; }
+}
+
+/** True when version a is newer than version b (each [major, minor, patch] or null; null is never newer). */
+function newerVersion(a, b) {
+  if (!a) return false;
+  if (!b) return true;
+  for (let k = 0; k < 3; k++) if (a[k] !== b[k]) return a[k] > b[k];
+  return false;
 }
 
 /** True when the folder holds config.json or a <pool>/wallet.json (the wallet's holdsWallet, setup/config.mjs). */
@@ -425,7 +362,7 @@ const SWITCH_INIT_MS = 120_000;
 const NOT_READY = MAC
   ? "The Shinjuku private wallet does not run on a Mac yet: its proof programs run on Windows and Linux only. Nothing was paid or read. "
     + "Tell the user: Shinjuku works in Hermes on Windows or Linux."
-  : "The Shinjuku private wallet is not installed on this computer yet, so it cannot pay or read anything yet. Nothing was paid. "
+  : "Hermes did not find the Shinjuku private wallet on this computer, so it cannot pay or read anything yet. Nothing was paid. "
     + "Tell the user to do this once:\n"
     + `1. Open Shinjuku's install page in a browser:\n   ${INSTALL_GUIDE}\n`
     + `   Under "Set up the wallet", ${COPY_AND_PASTE}, then press Enter. It downloads the wallet and the `
@@ -437,7 +374,10 @@ const NOT_READY = MAC
     // Plugin 0.2.1: this server switches to the wallet by itself when setup ends (READY_CHECK_MS below), so the reload
     // is only the step for a wallet that does not show.
     + "3. Back in Hermes, ask again: Hermes loads the wallet by itself within a minute after setup. Only if the wallet still does "
-    + `not answer: ${RELOAD}`;
+    + `not answer: ${RELOAD}\n`
+    + "Installed the wallet with npm into a folder of your own? Hermes looks only in npm's usual folders"
+    + (WINDOWS ? "" : ", ~/.local and ~/.npm-global")
+    + ". Do step 1 once: Hermes then finds the wallet that step 1 installs.";
 
 /** MCP revisions this small server answers in; a client asking for another gets the newest one listed here. */
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -555,7 +495,7 @@ function serveSetupNeeded() {
 const FALLBACK_NOTE = "Shinjuku plugin: this wallet runs from a folder that is not npm's usual one for a plain install. When the wallet "
   + `needs an update, tell the user, in place of any other update line, to open ${INSTALL_GUIDE} in a browser and run the line for their `
   + `computer from "Set up the wallet" in a terminal (it keeps the wallet and its money), then reload the wallet in Hermes (/reload-mcp; `
-  + `in the Hermes desktop app: Ctrl+K, "Restart gateway"; if Hermes then asks to restart the shared gateway, choose "Restart all").`;
+  + `in the Hermes desktop app: press Ctrl+K, type Restart gateway and choose it; if Hermes then asks to restart the shared gateway, choose "Restart all").`;
 
 /** The longest tool description with the note (a host's 4096-character cut less a 40-character margin). */
 const NOTE_TOOL_LIMIT = 4096 - 40;
