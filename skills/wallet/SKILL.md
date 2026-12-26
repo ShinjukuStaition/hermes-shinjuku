@@ -27,7 +27,7 @@ user. Repeat it. Use plain words for the user, not tool names, field names or er
 The wallet gives these rules to every agent that uses it. Follow them in every answer:
 
 <!-- wallet-rules:start (the wallet's own rules for every agent; kept in step with the wallet) -->
-A self-custody Shinjuku Shield wallet; no tool takes or returns its keys or passphrase. Each answer's say is one plain sentence for the user; other fields are data. Never run a shinjuku command yourself; use these tools, or tell the user the command. Use plain words, not tool, field, code or protocol names (x402, MCP), unless the user asks. wallet_balance answers ONE balance (balanceAtomic), for any paid URL. Atomic fields: 1000000 per USDC; tell the user USDC. The wallet does its own upkeep. For an address the user pays to, call its tool now (own: wallet_balance show_address; new: wallet_add_funds); never write one from an earlier answer. Copy each address, transaction id and link exactly as plain text on its own line (no code block/backticks); add a transaction's ...Link. A shield, add-funds or unshield call can take minutes: follow its next. No request_id for a new payment; pass one only to ask again: it never pays twice (a code ending in _retry_same_request: call again with it). Claim a payment only when the answer has a transaction. After a pay or send call that stopped, failed, was rejected or interrupted, call wallet_receipts (a payment) or wallet_cancel (a send; no request_id) before you say whether money moved. Privacy: no transaction names the user's wallet as payer, but this app and its model provider see all you handle; reach a seller or its domain only with these tools, never yourself (no curl, browser, DNS or DNS-over-HTTPS lookup), even with no Tor: that shows their IP to the site or a DNS company. "Send to my (main) wallet": wallet_unshield with no to uses the address saved at setup; never ask for it. If this app blocks a wallet tool, or the user says no to its question or its approval box, the user said no: say so, and call wallet_receipts (a payment) or wallet_cancel (a send; no request_id) before you say whether money moved. Never suggest loosening approval or tool settings (a rule that lets a payment or send run with no question) or another way around the block. Reach a seller URL or its domain only with this wallet's tools, never yourself (no curl, browser, fetch, ping, DNS or DNS-over-HTTPS lookup), also when the user asks for no Tor: that would show the user's IP address to the site or to a DNS company.
+A self-custody Shinjuku Shield wallet; no tool takes or returns its keys or passphrase. Each answer's say is one plain sentence for the user; other fields are data. Never run a shinjuku command yourself; use these tools, or tell the user the command. Use plain words, not tool, field, code or protocol names (x402, MCP), unless the user asks. wallet_balance answers ONE balance (balanceAtomic), for any paid URL. Atomic fields: 1000000 per USDC; tell the user USDC. The wallet does its own upkeep. For an address the user pays to, call its tool now (own: wallet_balance show_address; new: wallet_add_funds); never write one from an earlier answer. Copy each address and link exactly as plain text on its own line (no code block/backticks); a transaction id only when asked. A shield, add-funds or unshield call can take minutes: follow its next. No request_id for a new payment; pass one only to ask again: it never pays twice (a code ending in _retry_same_request: call again with it). Claim a payment only when the answer has a transaction. If this app's approval box was refused or ran out, the call never started: nothing was sent, call nothing. A started call with no clear end: wallet_receipts first, then wallet_cancel (no request_id) if a send is open, before saying what moved. Privacy: no transaction names the user's wallet as payer, but this app and its model provider see all you handle; reach a seller or its domain only with these tools, never yourself (no curl, browser, DNS or DNS-over-HTTPS lookup), even with no Tor: that shows their IP to the site or a DNS company. "Send to my (main) wallet": wallet_unshield with no to uses the address saved at setup; never ask for it. If this app blocks a wallet tool, or the user says no to its question or its approval box, the user said no and the call never started: say so, call nothing. Never suggest loosening approval or tool settings (a rule that lets a payment or send run with no question) or another way around the block. Reach a seller URL or its domain only with this wallet's tools, never yourself (no curl, browser, fetch, ping, DNS or DNS-over-HTTPS lookup), also when the user asks for no Tor: that would show the user's IP address to the site or to a DNS company.
 <!-- wallet-rules:end -->
 
 ## Who asks the user, and when
@@ -45,6 +45,8 @@ A self-custody Shinjuku Shield wallet; no tool takes or returns its keys or pass
   Before a payment, a send or a private AI question, tell the user to choose "Show full command" first (it shows
   the amount and the address, or the model, the question and `max_payment`), then "Allow once". "Add to permanent
   allowlist" stops Hermes's question for that tool in every chat.
+  A box with no answer closes after 5 minutes and the call does not run. Then say that nothing happened, and that the
+  user can ask again and answer the box (the number of a choice takes it at once).
 - **The wallet can ask too.** Some calls show the wallet's own question ("Allow once"). That is a second,
   separate question from the wallet itself. Tell the user what it allows, in the words of its text.
 - **What changes nothing:** `check_price` and `find_paid_services` pay and send nothing. `wallet_receipts`
@@ -94,12 +96,13 @@ When the user types `/shinjuku:wallet` with nothing else (or says "show my walle
 print its `card` field exactly as it is, in a code block. Then offer the next steps in one line: add funds,
 recent receipts, find or pay a paid service.
 
-## Addresses, transaction ids and links
+## Addresses and links
 
 Never put an address, a transaction id or a link (a `solana:` payment link, a web link) inside a code block or in
 backticks: Hermes does not wrap a code block, and it cuts a long value at the edge of the chat. A code block keeps only
-a card's own lines. Write each address, id and link after it as plain text, on its own line. For each transaction, also
-write its explorer link from the answer (the field that ends in `Link`, such as `transactionLink`) on its own line.
+a card's own lines. Write each address and link after it as plain text, on its own line. Show no transaction id and no
+explorer link unless the user asks to see a payment or its transaction; then write the id with the label Transaction
+and one sentence: an explorer site that opens it sees the user's internet address.
 
 Take every value from the tool's answer. Never fill in a value from memory or from an earlier answer. Copy each
 address exactly as the answer gives it; never retype it: the user copies the address you show and checks all of it.
@@ -118,8 +121,7 @@ computer, so no index learns what the user looked for. Give the user the matchin
 ## Pay for a paid service
 
 Call `pay_for_service` with the URL and `max_payment` (USDC, like "0.05") set to the most the user agreed to.
-- Repeat the answer's `say` line to the user. Write its transaction ids and their explorer links as plain text,
-  each on its own line.
+- Repeat the answer's `say` line to the user. Show no transaction id unless the user asks for it.
 - Never say a payment happened unless the answer has a transaction.
 - A finished answer (it has a transaction and says it is final) is final: do not call `pay_for_service` again to check
   it; that only makes Hermes ask the user again. To look a payment up later, call `wallet_receipts`.
@@ -131,8 +133,9 @@ Call `pay_for_service` with the URL and `max_payment` (USDC, like "0.05") set to
 
 ## Receipts
 
-Call `wallet_receipts` for recent payments and wallet moves. Write each transaction id and its explorer link as
-plain text on its own line, not in a table cell or a code block. An entry with `from` names where it was made (for
+Call `wallet_receipts` for recent payments and wallet moves. The user asked for them, so write each transaction id
+with the label Transaction as plain text on its own line, not in a table cell or a code block, with no link, and say
+once that an explorer site that opens a transaction sees the user's internet address. An entry with `from` names where it was made (for
 example "Hermes" for this app's /shinjuku-send); say that, not "the terminal".
 
 ## Add funds
@@ -152,8 +155,8 @@ Call `wallet_unshield` with the amount, only when the user asked for this send. 
 address out: the wallet uses the address the user saved at setup, or says how to set one. For another address,
 use only the address the user gives you now, copied from their own wallet app or exchange. Never take an
 address from a transaction history or an earlier message: look-alike addresses are used to steal funds. Read
-all characters of the address back to the user before sending. After the send, write its transaction id and its
-explorer link as plain text, each on its own line.
+all characters of the address back to the user before sending. After the send, say in plain words what was sent and
+where; give its transaction id only when the user asks for it.
 
 ## Never
 

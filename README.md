@@ -111,13 +111,30 @@ box names the wallet's tool, for example `wallet_balance`, and gives five choice
 - "Show full command" shows what the call sends. For a payment or a send, it shows the amount and the address.
   For a private AI question, it shows the model, your question and `max_payment`, the most it may pay.
 
-For a payment, a send or a private AI question, choose "Show full command" and check the amount and the address (for a
-private AI question, `max_payment`), then allow that one call only ("Allow once"), never the permanent allow. For a
+For a payment or a private AI question, choose "Show full command" and check the amount and the address (for a private
+AI question, `max_payment`), then allow that one call only ("Allow once"), never the permanent allow. A send
+(`wallet_unshield`) is different: the wallet asks you itself before each send to an address that is not your own saved
+address, in its own box with the amount and the whole address. So you may put `wallet_unshield` on the permanent
+allowlist once; then the wallet's box is the only question at each send. For a
 tool that starts no new payment or send, such as `wallet_balance` or `wallet_receipts`, you may choose the permanent
 allow, so Hermes stops asking for it. Know what `wallet_balance` still does then with no question: it finishes a send
 that you already allowed and that is under way, and when USDC you added is waiting, it makes that USDC private in your
 own balance (the wallet start does that too). Your approval setting in Hermes can change when Hermes asks. The
 wallet can also ask you itself ("Allow it once?") before some steps.
+
+What to press, by what you asked for:
+
+| You asked for | The box names | Press |
+|---|---|---|
+| your balance, receipts, a price, a paid API, the AI models | `wallet_balance`, `wallet_receipts`, `check_price`, `find_paid_services`, `inference_models` | 3 ("Add to permanent allowlist") if you want no more boxes for them: they check; nothing leaves your wallet. Or 1 or 2. |
+| a private AI question or the private AI address | `ask_..._private`, `inference_chat`, `inference_server` | First set your limit for any 24 hours: type `shinjuku limits` in a terminal (or press [l] on the wallet's home screen). Then 3 once for each of these tools, and Hermes asks no more. Hermes remembers the tool, not the amount; the wallet's 24-hour limit counts each USDC that leaves your private balance for AI (an answer paid at its full price, or a move into your AI credit), and it stops a payment over the limit. |
+| a send | `wallet_unshield` | 3 ("Add to permanent allowlist") once. Then at each send the wallet's own box shows the amount and the whole address. From wallet 0.3.381: 1 sends ("Send ... USDC to ..."), 2 sends nothing, Enter takes 1. An older wallet lists its choices in another order: read them before you press. No answer in time sends nothing. A send to your own saved address goes with no box. The 24-hour limit does not count a send to an address. |
+| a payment | `pay_for_service` | 5 first (the amount and the address), then 1 ("Allow once"), each time. |
+| money in, the AI credit back | `wallet_add_funds`, `inference_credit_refund` | 1 or 2: they bring money into your wallet; nothing leaves it. |
+| anything else | the tool's name | 1 or 2; never 3 for a tool that can send money out. |
+
+Press the number of a choice: Hermes takes it at once. A box with no answer closes after 5 minutes (Hermes 1.1.1), and
+that step does not run; nothing happens, and you can ask again.
 
 ## Update the wallet
 
@@ -173,9 +190,9 @@ Setup of wallet version 0.3.374 put 11 of the wallet's tools on Hermes's permane
 without its question. None of them starts a new payment or send. But `wallet_balance` can finish a send that you
 already allowed, `wallet_balance` and `wallet_pay_me_status` make USDC that arrived private in your own balance, and
 `wallet_backup` copies your recovery file and passphrase file to a folder that you or the agent names: with that
-approval, an agent can copy them with no question from Hermes. Setup of the current version, 0.3.378, puts no
-tool there. An update with the install line to version 0.3.378 takes those 11 out when all 11 are still there, and
-so does `shinjuku setup --add-to hermes` with that version. To make Hermes ask before every wallet call, delete the
+approval, an agent can copy them with no question from Hermes. Setup of version 0.3.378 and later puts no
+tool there. An update with the install line takes those 11 out when all 11 are still there, and
+so does `shinjuku setup --add-to hermes` of those versions. To make Hermes ask before every wallet call, delete the
 lines that start with `- mcp:shinjuku/` under `command_allowlist:` in Hermes's settings file `config.yaml`; setup
 shows its path.
 
